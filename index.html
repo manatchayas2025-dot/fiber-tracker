@@ -13,13 +13,14 @@ html,body{margin:0;height:100%;font-family:'Noto Sans Thai',sans-serif;color:#1F
 label{display:block;font-size:12px;margin-top:8px}input,select,textarea{width:100%;box-sizing:border-box;min-height:44px;font:inherit;margin-top:2px}
 .r{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.r>*{flex:1}
 .w{background:#FFF4E0;border:1px solid #E8963A;border-radius:10px;padding:10px;color:#5C3B12}
+#bar{display:none;position:fixed;z-index:1050;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);background:#fff;border-radius:12px;padding:12px;box-shadow:0 2px 14px rgba(0,0,0,.3)}
 #toast{position:fixed;z-index:1200;top:84px;left:50%;transform:translateX(-50%);background:#1F2933;color:#fff;padding:8px 14px;border-radius:8px;display:none}
 </style></head><body>
 <div id="top"><span id="chips"></span><button class="b" id="all" style="min-height:36px;padding:4px 10px">แสดงที่แก้แล้วทั้งหมด</button><button class="b" id="adm" style="min-height:36px;padding:4px 10px;margin-left:auto">แอดมิน</button></div>
-<div id="map"></div><button class="b p" id="new">+ บันทึกจุดใหม่</button><div id="sheet"></div><div id="toast"></div>
+<div id="map"></div><button class="b p" id="new">+ บันทึกจุดใหม่</button><div id="bar"></div><div id="sheet"></div><div id="toast"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <script>
-const API='https://script.google.com/macros/s/AKfycbyfG-B6w1uRGNbuk65G6jXv6pBWnn9uvG129dsSXl5jCS1OdvDjEgdd_DJmNZDgwt0z/exec',COMPANIES=['Interlink','NQM','BNT'],CAUSES=['ไฟไหม้','ถูกรถชน','ถูกขุด/งานก่อสร้าง','สัตว์กัด','พายุ/สายหย่อน','อื่นๆ'],CABLES=['เดินบนเสา','ท่อใต้ดิน','ฝังตรง'],REASONS=['งานด่วน','หน้างานอันตราย','ขาดวัสดุ','ขอพื้นที่ไม่ได้','อื่นๆ'],COL={'แดง':'#D64545','ส้ม':'#E8963A','เขียว':'#3F9D5B'};
+const API='https://script.google.com/macros/s/AKfycbyfG-B6w1uRGNbuk65G6jXv6pBWnn9uvG129dsSXl5jCS1OdvDjEgdd_DJmNZDgwt0z/exec',COMPANIES=['Interlink','NQM','BNT'],CAUSES=['ไฟไหม้','ถูกรถชน','ถูกขุด/งานก่อสร้าง','สัตว์กัด','พายุ/สายหย่อน','อื่นๆ'],CABLES=['เดินบนเสา','ท่อใต้ดิน','ฝังตรง'],REASONS=['งานด่วน','หน้างานอันตราย','ขาดวัสดุ','ขอพื้นที่ไม่ได้','อื่นๆ'],COL={'แดง':'#E01B1B','ส้ม':'#F28C0F','เขียว':'#16A34A'};
 const $=s=>document.querySelector(s),S=localStorage,J=(k,d)=>{try{return JSON.parse(S[k])||d}catch(e){return d}};
 let recs=[],showAll=false,mode=null,pts=[],way=[],cur=null;
 const map=L.map('map').setView([14.9,103.5],11),lay=L.layerGroup().addTo(map),tmp=L.layerGroup().addTo(map);
@@ -32,7 +33,7 @@ const api=async b=>(await fetch(API,{method:'POST',headers:{'Content-Type':'text
 async function load(){try{recs=(await(await fetch(API)).json()).records;draw()}catch(e){toast('โหลดข้อมูลไม่ได้ ตรวจสอบอินเทอร์เน็ต')}}
 function draw(){lay.clearLayers();const old=Date.now()-90*864e5,n={};
  recs.slice().sort((a,b)=>(a.status=='เขียว'?0:1)-(b.status=='เขียว'?0:1)).forEach(r=>{if(r.status=='เขียว'&&!showAll&&new Date(r.fixedDate||r.created)<old)return;n[r.status]=(n[r.status]||0)+1;
-  const p=JSON.parse(r.path),c=COL[r.status];L.polyline(p,{color:c,weight:r.status=='เขียว'?4:7,opacity:r.status=='เขียว'?.6:1}).addTo(lay).on('click',()=>detail(r));
+  const p=JSON.parse(r.path),c=COL[r.status];L.polyline(p,{color:'#fff',weight:r.status=='เขียว'?10:14,opacity:1}).addTo(lay).on('click',()=>detail(r));L.polyline(p,{color:c,weight:r.status=='เขียว'?6:9,opacity:1}).addTo(lay).on('click',()=>detail(r));
   [p[0],p[p.length-1]].forEach(q=>L.circleMarker(q,{radius:7,color:c,fillColor:'#fff',fillOpacity:1,weight:4}).addTo(lay).on('click',()=>detail(r)))});
  $('#chips').innerHTML=Object.keys(COL).map(k=>`<span class="chip"><b style="color:${COL[k]}">●</b> ${k} ${n[k]||0}</span>`).join(' ')}
 $('#all').onclick=()=>{showAll=!showAll;$('#all').textContent=showAll?'ซ่อนที่แก้นานแล้ว':'แสดงที่แก้แล้วทั้งหมด';draw()};
@@ -42,27 +43,35 @@ function detail(r){if(mode)return;const own=J('tok',{})[r.id]&&r.status=='แด
  <p>${r.cable}${r.cores?' · '+r.cores+' คอร์':''}<br>เหตุผลที่ทำถาวรไม่ได้: ${r.reason}<br>${r.detail||''}<br><small>ผู้บันทึก: ${r.name} · ${r.company} · ${new Date(r.created).toLocaleDateString('th-TH')}</small></p>
  <div class="r"><a class="b" target="_blank" href="${r.folder}">ดูรูป</a></div>
  <div style="margin-top:8px">นำทางไปจุดเริ่ม</div><div class="r">${nav(r.sLat,r.sLng,'')}</div><div style="margin-top:8px">นำทางไปจุดจบ</div><div class="r">${nav(r.eLat,r.eLng,'')}</div>
- ${own||adm?`<div class="r"><button class="b" style="color:#9B1C12" onclick="del('${r.id}')">ลบรายการ</button></div>`:''}
+ ${own||adm?`<div class="r"><button class="b" onclick="addPh('${r.id}')">เพิ่มรูป</button><button class="b" style="color:#9B1C12" onclick="del('${r.id}')">ลบรายการ</button></div>`:''}
  ${adm?`<div class="r">${['แดง','ส้ม','เขียว'].map(s=>`<button class="b" onclick="setSt('${r.id}','${s}')" style="border-color:${COL[s]};border-width:2px">${s}</button>`).join('')}</div>`:''}
  <div class="r"><button class="b" onclick="sheet('')">ปิด</button></div>`)}
 async function del(id){if(!confirm('ลบรายการนี้ถาวร?'))return;const r=await api({action:'delete',id,token:J('tok',{})[id],admin:S.adm});r.ok?(sheet(''),load()):toast('ลบไม่ได้: '+r.error)}
 async function setSt(id,s){let d,f;if(s=='เขียว'){d=prompt('วันที่แก้ถาวร (ปปปป-ดด-วว)',new Date().toISOString().slice(0,10));f=prompt('ผู้แก้ (ชื่อ/บริษัท)')||''}const r=await api({action:'status',id,status:s,fixedDate:d,fixedBy:f,admin:S.adm});r.ok?(sheet(''),load()):toast('เปลี่ยนไม่ได้: '+r.error)}
 $('#adm').onclick=async()=>{if(S.adm){if(confirm('ออกจากโหมดแอดมิน?')){delete S.adm;$('#adm').textContent='แอดมิน'}return}const p=prompt('รหัสผ่านแอดมิน');if(!p)return;const r=await api({action:'login',password:p});if(r.ok){S.adm=r.admin;$('#adm').textContent='แอดมิน ✓'}else toast(r.error=='locked'?'ใส่ผิดหลายครั้ง รอสักครู่':'รหัสผ่านไม่ถูกต้อง')};
 if(S.adm)$('#adm').textContent='แอดมิน ✓';
-$('#new').onclick=()=>{mode='s';pts=[];way=[];tmp.clearLayers();sheet('');toast('แตะแผนที่เพื่อวางจุดเริ่ม')};
-map.on('click',e=>{if(!mode||mode=='r')return;const p=[e.latlng.lat,e.latlng.lng];if(mode=='s'){pts=[p];mode='e';toast('แตะจุดจบ')}else if(mode=='e'){pts[1]=p;mode='r';doRoute()}else if(mode=='adj'){way.push(p);mode='r';doRoute()}});
+const bar=h=>{$('#bar').innerHTML=h;$('#bar').style.display=h?'block':'none';$('#new').style.display=h?'none':'block'};
+const mark=()=>{tmp.clearLayers();pts.forEach(p=>L.circleMarker(p,{radius:8,color:'#E01B1B',fillColor:'#fff',fillOpacity:1,weight:4}).addTo(tmp))};
+$('#new').onclick=()=>{mode='s';pts=[];way=[];tmp.clearLayers();sheet('');ask()};
+function ask(){bar(`<b>${mode=='s'?'จุดเริ่ม':'จุดจบ'}</b> · ยืนอยู่ที่จุดนั้นแล้วกดปุ่ม หรือแตะบนแผนที่<div class="r"><button class="b p" onclick="here()">ใช้ตำแหน่งปัจจุบัน</button><button class="b" onclick="cancel()">ยกเลิก</button></div>`)}
+function here(){if(!navigator.geolocation)return toast('เครื่องนี้ไม่รองรับตำแหน่ง');toast('กำลังหาตำแหน่ง...');navigator.geolocation.getCurrentPosition(g=>{if(g.coords.accuracy>50)toast('ตำแหน่งคลาดเคลื่อนประมาณ '+Math.round(g.coords.accuracy)+' ม. ควรรอสัญญาณ GPS นิ่งก่อน');const q=[g.coords.latitude,g.coords.longitude];map.setView(q,17);put(q)},()=>toast('ขอตำแหน่งไม่ได้ ตรวจสอบสิทธิ์ตำแหน่งของแอป'),{enableHighAccuracy:true,timeout:20000,maximumAge:0})}
+function put(p){if(mode=='s'){pts=[p];mode='e';mark();ask()}else if(mode=='e'){pts[1]=p;mode='r';bar('');doRoute()}else if(mode=='adj'){way.push(p);mode='r';bar('');doRoute()}}
+map.on('click',e=>{if(mode=='s'||mode=='e'||mode=='adj')put([e.latlng.lat,e.latlng.lng])});
+const ROUTERS=['https://routing.openstreetmap.de/routed-foot/route/v1/foot/','https://router.project-osrm.org/route/v1/driving/'];
+async function route(q){for(const u of ROUTERS){try{const j=await(await fetch(u+q+'?overview=full&geometries=geojson')).json();if(j.routes&&j.routes[0])return j.routes[0]}catch(e){}}throw 0}
 async function doRoute(){const q=[pts[0],...way,pts[1]].map(p=>p[1]+','+p[0]).join(';');
- try{const rt=(await(await fetch('https://router.project-osrm.org/route/v1/driving/'+q+'?overview=full&geometries=geojson')).json()).routes[0];cur={path:rt.geometry.coordinates.map(c=>[c[1],c[0]]),len:Math.round(rt.distance),method:way.length?'ปรับเส้น':'อัตโนมัติ'}}
+ try{const rt=await route(q);cur={path:rt.geometry.coordinates.map(c=>[c[1],c[0]]),len:Math.round(rt.distance),method:way.length?'ปรับเส้น':'อัตโนมัติ'}}
  catch(e){cur=manual();toast('ลากตามถนนไม่ได้ ใช้เส้นตรง')}
- tmp.clearLayers();L.polyline(cur.path,{color:'#D64545',weight:7}).addTo(tmp);pts.forEach(p=>L.circleMarker(p,{radius:7,color:'#D64545',fillColor:'#fff',fillOpacity:1,weight:4}).addTo(tmp));way.forEach(p=>L.circleMarker(p,{radius:5,color:'#1F2933'}).addTo(tmp));
+ tmp.clearLayers();L.polyline(cur.path,{color:'#fff',weight:14}).addTo(tmp);L.polyline(cur.path,{color:'#E01B1B',weight:9}).addTo(tmp);pts.forEach(p=>L.circleMarker(p,{radius:7,color:'#D64545',fillColor:'#fff',fillOpacity:1,weight:4}).addTo(tmp));way.forEach(p=>L.circleMarker(p,{radius:5,color:'#1F2933'}).addTo(tmp));
  const st=Math.round(km(pts[0],pts[1]));if(cur.len>1.5*st+50||way.length||cur.method=='วาดเอง')confirmLine(st);else form()}
 const manual=()=>({path:[pts[0],pts[1]],len:Math.round(km(pts[0],pts[1])),method:'วาดเอง'});
 function confirmLine(st){const bad=cur.len>1.5*st+50;sheet(`${bad?`<div class="w"><b>เส้นอาจไม่ตรงถนนที่ต้องการ</b><br>เส้นยาว ${cur.len} ม. แต่ระยะตรง ${st} ม.</div>`:`<b>เส้นยาว ${cur.len} ม.</b> ตรงถนนที่ต้องการไหม`}
- <div class="r"><button class="b" onclick="form()">ใช้เส้นนี้</button><button class="b p" onclick="adj()">ปรับเส้น</button><button class="b" onclick="cur=manual();tmp.clearLayers();L.polyline(cur.path,{color:'#D64545',weight:7,dashArray:'8 8'}).addTo(tmp);form()">วาดเอง</button></div>`)}
-function adj(){sheet('');mode='adj';toast('แตะแผนที่บนถนนที่ต้องการให้เส้นผ่าน')}
+ <div class="r"><button class="b" onclick="form()">ใช้เส้นนี้</button><button class="b p" onclick="adj()">ปรับเส้น</button><button class="b" onclick="cur=manual();tmp.clearLayers();L.polyline(cur.path,{color:'#D64545',weight:9,dashArray:'8 8'}).addTo(tmp);form()">วาดเอง</button></div>`)}
+function adj(){sheet('');mode='adj';bar('<b>ปรับเส้น</b> · แตะแผนที่บนถนนที่ต้องการให้เส้นผ่าน<div class="r"><button class="b" onclick="stopAdj()">ยกเลิก</button></div>')}
+function stopAdj(){mode='r';bar('');confirmLine(Math.round(km(pts[0],pts[1])))}
 const opt=a=>a.map(x=>`<option>${x}</option>`).join('');
 function form(){const m=J('me',{}),near=recs.find(r=>km(pts[0],[r.sLat,r.sLng])<50||km(pts[0],[r.eLat,r.eLng])<50);
- sheet(`<form id="f" onsubmit="return false"><b>บันทึกจุดใหม่ · ${cur.len} ม. (${cur.method})</b>
+ sheet(`<form id="f" onsubmit="return false"><b>บันทึกจุดใหม่ · ${cur.len} ม. (${cur.method})</b><div style="font-size:12px;color:#52606D">รูปไม่บังคับ เพิ่มทีหลังได้จากการแตะที่เส้น</div>
  ${near?`<div class="w" style="margin-top:8px">มีรายการใกล้เคียงอยู่แล้ว (${new Date(near.created).toLocaleDateString('th-TH')} · ${near.status}) บันทึกต่อได้ถ้าเป็นเหตุใหม่</div>`:''}
  <label>ชื่อช่าง<input name="n" value="${m.n||''}"></label><label>บริษัทผู้รับเหมา<select name="c"><option value="">เลือก</option>${opt(COMPANIES)}</select></label>
  <label>สาเหตุ<select name="cause"><option value="">เลือก</option>${opt(CAUSES)}</select></label><label>ลักษณะสาย<select name="cable">${opt(CABLES)}</select></label>
@@ -70,7 +79,7 @@ function form(){const m=J('me',{}),near=recs.find(r=>km(pts[0],[r.sLat,r.sLng])<
  <label>รายละเอียดการแก้ชั่วคราว<textarea name="detail" rows="3"></textarea></label>
  <label>รูปจุดเริ่ม (1 รูป)<input id="ps" type="file" accept="image/*" capture="environment"></label><label>รูปจุดจบ (1 รูป)<input id="pe" type="file" accept="image/*" capture="environment"></label><label>รูปทั่วไป (ไม่เกิน 30 รูป)<input id="pg" type="file" accept="image/*" multiple></label>
  <div class="r"><button class="b" onclick="cancel()">ยกเลิก</button><button class="b p" id="go" onclick="send()">ส่งข้อมูล</button></div></form>`);$('#f').c.value=m.c||''}
-function cancel(){mode=null;tmp.clearLayers();sheet('')}
+function cancel(){mode=null;tmp.clearLayers();bar('');sheet('')}
 const shrink=f=>new Promise(ok=>{const i=new Image();i.onload=()=>{let k=Math.min(1,1600/Math.max(i.width,i.height)),d;const c=document.createElement('canvas');for(;;){c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);let q=.8;do{d=c.toDataURL('image/jpeg',q);q-=.1}while(d.length*.75>3e5&&q>.3);if(d.length*.75<=3e5||k<.3)break;k*=.8}ok(d.split(',')[1])};i.src=URL.createObjectURL(f)});
 async function send(){const f=$('#f'),n=f.n.value.trim(),c=f.c.value;if(!n||!c||!f.cause.value)return toast('กรอกชื่อ เลือกบริษัท และสาเหตุ');
  S.me=JSON.stringify({n,c});$('#go').disabled=true;$('#go').textContent='กำลังส่ง...';const ph=[];
@@ -78,5 +87,9 @@ async function send(){const f=$('#f'),n=f.n.value.trim(),c=f.c.value;if(!n||!c||
  try{const r=await api({action:'create',photos:ph,rec:{name:n,company:c,sLat:pts[0][0],sLng:pts[0][1],eLat:pts[1][0],eLng:pts[1][1],path:cur.path,len:cur.len,method:cur.method,cause:f.cause.value,cable:f.cable.value,cores:f.cores.value,reason:f.reason.value,detail:f.detail.value}});
   if(!r.ok)throw r.error;const t=J('tok',{});t[r.id]=r.token;S.tok=JSON.stringify(t);mode=null;tmp.clearLayers();sheet('');toast('บันทึกแล้ว');load()}
  catch(e){$('#go').disabled=false;$('#go').textContent='ลองส่งใหม่';toast('ส่งไม่สำเร็จ ข้อมูลยังอยู่ กดลองใหม่ได้')}}
+function addPh(id){sheet(`<b>เพิ่มรูป</b><label>หมวดรูป<select id="lb"><option>ทั่วไป</option><option>เริ่ม</option><option>จบ</option>${S.adm?'<option>หลังแก้</option>':''}</select></label><label>เลือกรูป (เลือกได้หลายรูป)<input id="pa" type="file" accept="image/*" multiple></label><div class="r"><button class="b" onclick="sheet('')">ยกเลิก</button><button class="b p" id="go2" onclick="upPh('${id}')">ส่งรูป</button></div>`)}
+async function upPh(id){const fs=[...$('#pa').files].slice(0,30);if(!fs.length)return toast('เลือกรูปก่อน');const m=J('me',{});$('#go2').disabled=true;$('#go2').textContent='กำลังส่ง...';
+ try{const ph=[];for(const x of fs)ph.push({label:$('#lb').value,data:await shrink(x)});const r=await api({action:'addPhotos',id,token:J('tok',{})[id],admin:S.adm,name:m.n||'admin',company:m.c||'',photos:ph});if(!r.ok)throw r.error;sheet('');toast('เพิ่มรูปแล้ว');load()}
+ catch(e){$('#go2').disabled=false;$('#go2').textContent='ลองส่งใหม่';toast('ส่งไม่สำเร็จ: '+e)}}
 load();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 </script></body></html>
