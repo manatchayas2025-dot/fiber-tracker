@@ -20,7 +20,7 @@ label{display:block;font-size:12px;margin-top:8px}input,select,textarea{width:10
 <div id="map"></div><button class="b p" id="new">+ บันทึกจุดใหม่</button><div id="bar"></div><div id="sheet"></div><div id="toast"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <script>
-const API='https://script.google.com/macros/s/AKfycbyfG-B6w1uRGNbuk65G6jXv6pBWnn9uvG129dsSXl5jCS1OdvDjEgdd_DJmNZDgwt0z/exec',COMPANIES=['Interlink','NQM','BNT'],CAUSES=['ไฟไหม้','ถูกรถชน','ถูกขุด/งานก่อสร้าง','สัตว์กัด','พายุ/สายหย่อน','อื่นๆ'],CABLES=['เดินบนเสา','ท่อใต้ดิน','ฝังตรง'],REASONS=['งานด่วน','หน้างานอันตราย','ขาดวัสดุ','ขอพื้นที่ไม่ได้','อื่นๆ'],COL={'แดง':'#E01B1B','ส้ม':'#F28C0F','เขียว':'#16A34A'};
+const API='https://script.google.com/macros/s/AKfycbyfG-B6w1uRGNbuk65G6jXv6pBWnn9uvG129dsSXl5jCS1OdvDjEgdd_DJmNZDgwt0z/exec',COMPANIES=['Interlink','NQM','BNT','3BB','อื่นๆ'],CAUSES=['ไฟไหม้','ถูกรถชน','ถูกขุด/งานก่อสร้าง','สัตว์กัด','พายุ/สายหย่อน','อื่นๆ'],CABLES=['เดินบนเสา','ท่อใต้ดิน','ฝังตรง'],REASONS=['งานด่วน','หน้างานอันตราย','ขาดวัสดุ','ขอพื้นที่ไม่ได้','อื่นๆ'],COL={'แดง':'#E01B1B','ส้ม':'#F28C0F','เขียว':'#16A34A'};
 const $=s=>document.querySelector(s),S=localStorage,J=(k,d)=>{try{return JSON.parse(S[k])||d}catch(e){return d}};
 let recs=[],showAll=false,mode=null,pts=[],way=[],cur=null;
 const map=L.map('map').setView([14.9,103.5],11),lay=L.layerGroup().addTo(map),tmp=L.layerGroup().addTo(map);
@@ -50,19 +50,37 @@ async function del(id){if(!confirm('ลบรายการนี้ถาว�
 async function setSt(id,s){let d,f;if(s=='เขียว'){d=prompt('วันที่แก้ถาวร (ปปปป-ดด-วว)',new Date().toISOString().slice(0,10));f=prompt('ผู้แก้ (ชื่อ/บริษัท)')||''}const r=await api({action:'status',id,status:s,fixedDate:d,fixedBy:f,admin:S.adm});r.ok?(sheet(''),load()):toast('เปลี่ยนไม่ได้: '+r.error)}
 $('#adm').onclick=async()=>{if(S.adm){if(confirm('ออกจากโหมดแอดมิน?')){delete S.adm;$('#adm').textContent='แอดมิน'}return}const p=prompt('รหัสผ่านแอดมิน');if(!p)return;const r=await api({action:'login',password:p});if(r.ok){S.adm=r.admin;$('#adm').textContent='แอดมิน ✓'}else toast(r.error=='locked'?'ใส่ผิดหลายครั้ง รอสักครู่':'รหัสผ่านไม่ถูกต้อง')};
 if(S.adm)$('#adm').textContent='แอดมิน ✓';
+let pp={};
 const bar=h=>{$('#bar').innerHTML=h;$('#bar').style.display=h?'block':'none';$('#new').style.display=h?'none':'block'};
-const mark=()=>{tmp.clearLayers();pts.forEach(p=>L.circleMarker(p,{radius:8,color:'#E01B1B',fillColor:'#fff',fillOpacity:1,weight:4}).addTo(tmp))};
-$('#new').onclick=()=>{mode='s';pts=[];way=[];tmp.clearLayers();sheet('');ask()};
-function ask(){bar(`<b>${mode=='s'?'จุดเริ่ม':'จุดจบ'}</b> · ยืนอยู่ที่จุดนั้นแล้วกดปุ่ม หรือแตะบนแผนที่<div class="r"><button class="b p" onclick="here()">ใช้ตำแหน่งปัจจุบัน</button><button class="b" onclick="cancel()">ยกเลิก</button></div>`)}
+const PIN=L.divIcon({className:'',html:'<div style="width:26px;height:26px;border-radius:50%;background:#fff;border:7px solid #E01B1B;box-sizing:border-box;box-shadow:0 0 0 2px #fff"></div>',iconSize:[26,26],iconAnchor:[13,13]});
+function mark(k){if(!k)tmp.clearLayers();pts.forEach((p,i)=>L.marker(p,{draggable:true,icon:PIN}).addTo(tmp).on('dragend',e=>{const q=e.target.getLatLng();pts[i]=[q.lat,q.lng];if(mode=='r'){way=[];doRoute()}}));way.forEach(p=>L.circleMarker(p,{radius:6,color:'#1F2933',fillColor:'#fff',fillOpacity:1,weight:3}).addTo(tmp))}
+$('#new').onclick=()=>{mode='s';pts=[];way=[];pp={};tmp.clearLayers();sheet('');ask()};
+function ask(){const c=mode.length==2,t=mode[0]=='s'?'จุดเริ่ม':'จุดจบ';
+ bar(c?`<b>${t}</b> · ลากหมุดเพื่อปรับตำแหน่งได้<label>แนบรูป${t} (ไม่บังคับ)<input type="file" accept="image/*" onchange="pp['${mode[0]}']=this.files[0]"></label><div class="r"><button class="b" onclick="cancel()">ยกเลิก</button><button class="b p" onclick="ok()">ยืนยัน${t}</button></div>`:`<b>${t}</b> · ยืนอยู่ที่จุดนั้นแล้วกดปุ่ม หรือแตะบนแผนที่<div class="r"><button class="b p" onclick="here()">ใช้ตำแหน่งปัจจุบัน</button><button class="b" onclick="cancel()">ยกเลิก</button></div>`)}
 function here(){if(!navigator.geolocation)return toast('เครื่องนี้ไม่รองรับตำแหน่ง');toast('กำลังหาตำแหน่ง...');navigator.geolocation.getCurrentPosition(g=>{if(g.coords.accuracy>50)toast('ตำแหน่งคลาดเคลื่อนประมาณ '+Math.round(g.coords.accuracy)+' ม. ควรรอสัญญาณ GPS นิ่งก่อน');const q=[g.coords.latitude,g.coords.longitude];map.setView(q,17);put(q)},()=>toast('ขอตำแหน่งไม่ได้ ตรวจสอบสิทธิ์ตำแหน่งของแอป'),{enableHighAccuracy:true,timeout:20000,maximumAge:0})}
-function put(p){if(mode=='s'){pts=[p];mode='e';mark();ask()}else if(mode=='e'){pts[1]=p;mode='r';bar('');doRoute()}else if(mode=='adj'){way.push(p);mode='r';bar('');doRoute()}}
-map.on('click',e=>{if(mode=='s'||mode=='e'||mode=='adj')put([e.latlng.lat,e.latlng.lng])});
+function ok(){if(mode=='sc'){mode='e';ask()}else if(mode=='ec'){mode='r';bar('');doRoute()}}
+function put(p){if(mode=='s'||mode=='sc'){pts[0]=p;mode='sc';mark();ask()}else if(mode=='e'||mode=='ec'){pts[1]=p;mode='ec';mark();ask()}else if(mode=='adj'){way.push(p);mode='r';bar('');doRoute()}}
+map.on('click',e=>{if(['s','sc','e','ec','adj'].includes(mode))put([e.latlng.lat,e.latlng.lng])});
+const OVP=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'],HW={motorway:1,trunk:1,primary:1,secondary:1,tertiary:1,unclassified:1.1,residential:1.1,living_street:1.3,road:1.3,service:1.6,track:2.5};
+class H{constructor(){this.a=[]}push(x){const a=this.a;a.push(x);let i=a.length-1;while(i){const p=(i-1)>>1;if(a[p][1]<=a[i][1])break;[a[p],a[i]]=[a[i],a[p]];i=p}}pop(){const a=this.a,t=a[0],l=a.pop();if(a.length){a[0]=l;let i=0;for(;;){let m=i,c=2*i+1;if(c<a.length&&a[c][1]<a[m][1])m=c;if(c+1<a.length&&a[c+1][1]<a[m][1])m=c+1;if(m==i)break;[a[m],a[i]]=[a[i],a[m]];i=m}}return t}get n(){return this.a.length}}
+async function roads(pl,pad){const la=pl.map(p=>p[0]),ln=pl.map(p=>p[1]),bb=[Math.min(...la)-pad,Math.min(...ln)-pad,Math.max(...la)+pad,Math.max(...ln)+pad].join(','),q='[out:json][timeout:25];way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|track|road)(_link)?$"]('+bb+');out geom('+bb+');';
+ for(const u of OVP){try{const j=await(await fetch(u+'?data='+encodeURIComponent(q))).json();if(j.elements&&j.elements.length)return j.elements}catch(e){}}throw 0}
+function build(ws){const adj=new Map(),pos=new Map(),segs=[],add=(a,b,w)=>{(adj.get(a)||adj.set(a,[]).get(a)).push([b,w])},id=g=>g.lat+','+g.lon;
+ ws.forEach(w=>{const f=HW[w.tags.highway.replace('_link','')]||1.5,g=w.geometry||[];g.forEach((q,i)=>{if(!q)return;pos.set(id(q),[q.lat,q.lon]);const o=g[i-1];if(i&&o){const d=km([o.lat,o.lon],[q.lat,q.lon])*f;add(id(o),id(q),d);add(id(q),id(o),d);segs.push([id(o),id(q),f])}})});return{adj,pos,segs}}
+function snap(G,p){let best=null;const c=Math.cos(p[0]*Math.PI/180);G.segs.forEach(([a,b,f])=>{const A=G.pos.get(a),B=G.pos.get(b),ax=(A[1]-p[1])*c,ay=A[0]-p[0],dx=(B[1]-p[1])*c-ax,dy=B[0]-p[0]-ay,L2=dx*dx+dy*dy,t=L2?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/L2)):0,x=ax+t*dx,y=ay+t*dy,d=x*x+y*y;if(!best||d<best.d)best={d,a,b,f,q:[p[0]+y,p[1]+x/c]}});return best}
+function path(G,s,e){const ex=new Map(),pos=new Map(G.pos),add=(a,b,w)=>{(ex.get(a)||ex.set(a,[]).get(a)).push([b,w]);(ex.get(b)||ex.set(b,[]).get(b)).push([a,w])};
+ [['S',s],['E',e]].forEach(([k,v])=>{pos.set(k,v.q);add(k,v.a,km(v.q,G.pos.get(v.a))*v.f);add(k,v.b,km(v.q,G.pos.get(v.b))*v.f)});
+ if(s.a==e.a&&s.b==e.b||s.a==e.b&&s.b==e.a)add('S','E',km(s.q,e.q)*s.f);
+ const dist=new Map([['S',0]]),prev=new Map(),done=new Set(),h=new H();h.push(['S',0]);
+ while(h.n){const[u,d]=h.pop();if(done.has(u))continue;done.add(u);if(u=='E')break;for(const[v,w]of[...(G.adj.get(u)||[]),...(ex.get(u)||[])]){const nd=d+w;if(nd<(dist.has(v)?dist.get(v):1e18)){dist.set(v,nd);prev.set(v,u);h.push([v,nd])}}}
+ if(!done.has('E'))throw 0;const r=[];for(let u='E';u;u=prev.get(u))r.push(pos.get(u));return r.reverse()}
+async function viaRoads(pl){for(const pad of[.003,.012]){try{const G=build(await roads(pl,pad)),sn=pl.map(p=>snap(G,p));if(sn.some(x=>!x))throw 0;const out=[];for(let i=0;i<pl.length-1;i++){const sg=path(G,sn[i],sn[i+1]);out.push(...(i?sg.slice(1):sg))}return{path:out,snapped:sn.map(x=>x.q)}}catch(e){}}throw 0}
 const ROUTERS=['https://routing.openstreetmap.de/routed-foot/route/v1/foot/','https://router.project-osrm.org/route/v1/driving/'];
-async function route(q){for(const u of ROUTERS){try{const j=await(await fetch(u+q+'?overview=full&geometries=geojson')).json();if(j.routes&&j.routes[0])return j.routes[0]}catch(e){}}throw 0}
-async function doRoute(){const q=[pts[0],...way,pts[1]].map(p=>p[1]+','+p[0]).join(';');
- try{const rt=await route(q);cur={path:rt.geometry.coordinates.map(c=>[c[1],c[0]]),len:Math.round(rt.distance),method:way.length?'ปรับเส้น':'อัตโนมัติ'}}
- catch(e){cur=manual();toast('ลากตามถนนไม่ได้ ใช้เส้นตรง')}
- tmp.clearLayers();L.polyline(cur.path,{color:'#fff',weight:14}).addTo(tmp);L.polyline(cur.path,{color:'#E01B1B',weight:9}).addTo(tmp);pts.forEach(p=>L.circleMarker(p,{radius:7,color:'#D64545',fillColor:'#fff',fillOpacity:1,weight:4}).addTo(tmp));way.forEach(p=>L.circleMarker(p,{radius:5,color:'#1F2933'}).addTo(tmp));
+async function svc(pl){const q=pl.map(p=>p[1]+','+p[0]).join(';');for(const u of ROUTERS){try{const j=await(await fetch(u+q+'?overview=full&geometries=geojson')).json();if(j.routes&&j.routes[0])return{path:j.routes[0].geometry.coordinates.map(c=>[c[1],c[0]]),snapped:[pl[0],pl[pl.length-1]]}}catch(e){}}throw 0}
+async function doRoute(){const pl=[pts[0],...way,pts[1]];toast('กำลังลากเส้นตามถนน...');let r=null,m=way.length?'ปรับเส้น':'อัตโนมัติ';
+ try{r=await viaRoads(pl)}catch(e){try{r=await svc(pl);m+=' (สำรอง)'}catch(e2){}}
+ if(r){pts[0]=r.snapped[0];pts[1]=r.snapped[r.snapped.length-1];cur={path:r.path,len:Math.round(r.path.reduce((s,p,i)=>i?s+km(r.path[i-1],p):0,0)),method:m}}else{cur=manual();toast('ลากตามถนนไม่ได้ ใช้เส้นตรง')}
+ tmp.clearLayers();L.polyline(cur.path,{color:'#fff',weight:14}).addTo(tmp);L.polyline(cur.path,{color:'#E01B1B',weight:9}).addTo(tmp);mark(1);
  const st=Math.round(km(pts[0],pts[1]));if(cur.len>1.5*st+50||way.length||cur.method=='วาดเอง')confirmLine(st);else form()}
 const manual=()=>({path:[pts[0],pts[1]],len:Math.round(km(pts[0],pts[1])),method:'วาดเอง'});
 function confirmLine(st){const bad=cur.len>1.5*st+50;sheet(`${bad?`<div class="w"><b>เส้นอาจไม่ตรงถนนที่ต้องการ</b><br>เส้นยาว ${cur.len} ม. แต่ระยะตรง ${st} ม.</div>`:`<b>เส้นยาว ${cur.len} ม.</b> ตรงถนนที่ต้องการไหม`}
@@ -77,15 +95,15 @@ function form(){const m=J('me',{}),near=recs.find(r=>km(pts[0],[r.sLat,r.sLng])<
  <label>สาเหตุ<select name="cause"><option value="">เลือก</option>${opt(CAUSES)}</select></label><label>ลักษณะสาย<select name="cable">${opt(CABLES)}</select></label>
  <label>เหตุผลที่ทำถาวรไม่ได้<select name="reason">${opt(REASONS)}</select></label><label>จำนวนคอร์ (ไม่บังคับ)<input name="cores" type="number" inputmode="numeric"></label>
  <label>รายละเอียดการแก้ชั่วคราว<textarea name="detail" rows="3"></textarea></label>
- <label>รูปจุดเริ่ม (1 รูป)<input id="ps" type="file" accept="image/*" capture="environment"></label><label>รูปจุดจบ (1 รูป)<input id="pe" type="file" accept="image/*" capture="environment"></label><label>รูปทั่วไป (ไม่เกิน 30 รูป)<input id="pg" type="file" accept="image/*" multiple></label>
+ <label>รูปทั่วไป (ไม่เกิน 30 รูป)<input id="pg" type="file" accept="image/*" multiple></label>
  <div class="r"><button class="b" onclick="cancel()">ยกเลิก</button><button class="b p" id="go" onclick="send()">ส่งข้อมูล</button></div></form>`);$('#f').c.value=m.c||''}
-function cancel(){mode=null;tmp.clearLayers();bar('');sheet('')}
+function cancel(){mode=null;pp={};tmp.clearLayers();bar('');sheet('')}
 const shrink=f=>new Promise(ok=>{const i=new Image();i.onload=()=>{let k=Math.min(1,1600/Math.max(i.width,i.height)),d;const c=document.createElement('canvas');for(;;){c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);let q=.8;do{d=c.toDataURL('image/jpeg',q);q-=.1}while(d.length*.75>3e5&&q>.3);if(d.length*.75<=3e5||k<.3)break;k*=.8}ok(d.split(',')[1])};i.src=URL.createObjectURL(f)});
 async function send(){const f=$('#f'),n=f.n.value.trim(),c=f.c.value;if(!n||!c||!f.cause.value)return toast('กรอกชื่อ เลือกบริษัท และสาเหตุ');
  S.me=JSON.stringify({n,c});$('#go').disabled=true;$('#go').textContent='กำลังส่ง...';const ph=[];
- for(const[id,lb,mx]of[['ps','เริ่ม',1],['pe','จบ',1],['pg','ทั่วไป',30]])for(const x of[...$('#'+id).files].slice(0,mx))ph.push({label:lb,data:await shrink(x)});
+ if(pp.s)ph.push({label:'เริ่ม',data:await shrink(pp.s)});if(pp.e)ph.push({label:'จบ',data:await shrink(pp.e)});for(const x of[...$('#pg').files].slice(0,30))ph.push({label:'ทั่วไป',data:await shrink(x)});
  try{const r=await api({action:'create',photos:ph,rec:{name:n,company:c,sLat:pts[0][0],sLng:pts[0][1],eLat:pts[1][0],eLng:pts[1][1],path:cur.path,len:cur.len,method:cur.method,cause:f.cause.value,cable:f.cable.value,cores:f.cores.value,reason:f.reason.value,detail:f.detail.value}});
-  if(!r.ok)throw r.error;const t=J('tok',{});t[r.id]=r.token;S.tok=JSON.stringify(t);mode=null;tmp.clearLayers();sheet('');toast('บันทึกแล้ว');load()}
+  if(!r.ok)throw r.error;const t=J('tok',{});t[r.id]=r.token;S.tok=JSON.stringify(t);mode=null;pp={};tmp.clearLayers();sheet('');toast('บันทึกแล้ว');load()}
  catch(e){$('#go').disabled=false;$('#go').textContent='ลองส่งใหม่';toast('ส่งไม่สำเร็จ ข้อมูลยังอยู่ กดลองใหม่ได้')}}
 function addPh(id){sheet(`<b>เพิ่มรูป</b><label>หมวดรูป<select id="lb"><option>ทั่วไป</option><option>เริ่ม</option><option>จบ</option>${S.adm?'<option>หลังแก้</option>':''}</select></label><label>เลือกรูป (เลือกได้หลายรูป)<input id="pa" type="file" accept="image/*" multiple></label><div class="r"><button class="b" onclick="sheet('')">ยกเลิก</button><button class="b p" id="go2" onclick="upPh('${id}')">ส่งรูป</button></div>`)}
 async function upPh(id){const fs=[...$('#pa').files].slice(0,30);if(!fs.length)return toast('เลือกรูปก่อน');const m=J('me',{});$('#go2').disabled=true;$('#go2').textContent='กำลังส่ง...';
