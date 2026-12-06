@@ -18,7 +18,7 @@ label{display:block;font-size:12px;margin-top:8px}input,select,textarea{width:10
 #toast{position:fixed;z-index:1200;top:84px;left:50%;transform:translateX(-50%);background:#1F2933;color:#fff;padding:8px 14px;border-radius:8px;display:none}
 </style></head><body>
 <div id="top"><input id="q" enterkeyhint="search" placeholder="ค้นหารหัสใบงาน" style="flex:1;width:auto;min-width:130px;min-height:36px;margin:0;border:1px solid #9AA5B1;border-radius:8px;padding:0 10px"><button class="b" id="qb" style="min-height:36px;padding:4px 10px" onclick="find()">ค้นหา</button><button class="b" id="adm" style="min-height:36px;padding:4px 10px">แอดมิน</button><span id="chips" style="width:100%"></span><button class="b" id="nb" style="min-height:36px;padding:4px 10px" onclick="nearMe()">จุดใกล้ฉัน</button><button class="b" id="all" style="min-height:36px;padding:4px 10px">แสดงที่แก้แล้วทั้งหมด</button></div>
-<div id="map"></div><button class="b p" id="new">+ บันทึกจุดใหม่</button><div id="busy"></div><div id="bar"></div><div id="sheet"></div><div id="lb" onclick="this.style.display='none'" style="display:none;position:fixed;z-index:1300;inset:0;background:rgba(0,0,0,.92);align-items:center;justify-content:center;padding:8px"></div><div id="toast"></div>
+<div id="map"></div><button class="b p" id="new">+ บันทึกจุดใหม่</button><div id="busy"></div><div id="upd" onclick="location.reload()" style="display:none;position:fixed;z-index:1260;left:12px;right:12px;bottom:90px;background:#16A34A;color:#fff;border-radius:12px;padding:14px;text-align:center;font-weight:600">มีเวอร์ชันใหม่ กดที่นี่เพื่ออัปเดต</div><div id="bar"></div><div id="sheet"></div><div id="lb" onclick="this.style.display='none'" style="display:none;position:fixed;z-index:1300;inset:0;background:rgba(0,0,0,.92);align-items:center;justify-content:center;padding:8px"></div><div id="toast"></div>
 <script src="config.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <script>
@@ -137,5 +137,11 @@ const open_=()=>recs.filter(r=>r.status!='เขียว').sort((x,y)=>dist(x)-
 function hint(){if(hinted||!me||!recs.length)return;const a=open_();if(!a.length)return;hinted=true;toast('จุดที่ใกล้ที่สุด '+a[0].id+' ห่าง '+fmtD(dist(a[0])))}
 function nearMe(){if(!me)return toast('ยังไม่ได้ตำแหน่งของคุณ ตรวจสอบสิทธิ์ตำแหน่งและรอสัญญาณ GPS');map.setView(me,14);listSheet(open_(),'จุดที่ยังไม่แก้ถาวร เรียงจากใกล้ที่สุด',true)}
 const fit=()=>{$('#map').style.top=$('#top').offsetHeight+'px';map.invalidateSize()};
-fit();addEventListener('resize',fit);if(window.ResizeObserver)new ResizeObserver(fit).observe($('#top'));load();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+fit();addEventListener('resize',fit);if(window.ResizeObserver)new ResizeObserver(fit).observe($('#top'));load();const VER='2026-12-07a';
+const idle=()=>!mode&&$('#sheet').style.display!='block'&&$('#bar').style.display!='block'&&$('#busy').style.display!='block';
+async function chk(){try{const q='?_='+Date.now(),o={cache:'no-store'},[h,c]=await Promise.all([fetch('index.html'+q,o).then(r=>r.text()),fetch('config.js'+q,o).then(r=>r.text())]);
+ const nv=(h.match(/const VER='([^']+)'/)||[])[1];let nc;try{nc=JSON.stringify(new Function(c+';return CFG')())}catch(e){return}
+ if((nv&&nv!=VER)||nc!=JSON.stringify(CFG)){const t=+sessionStorage.rl||0;if(idle()&&Date.now()-t>60000){sessionStorage.rl=Date.now();location.reload()}else $('#upd').style.display='block'}}catch(e){}}
+chk();setInterval(chk,300000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(r=>{r.update();document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update()})}).catch(()=>{});
 </script></body></html>
