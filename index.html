@@ -22,7 +22,7 @@ label{display:block;font-size:12px;margin-top:8px}input,select,textarea{width:10
 <script src="config.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <script>
-const API=CFG.API,COMPANIES=CFG.COMPANIES,CAUSES=['ไฟไหม้','ถูกรถชน/รถเกี่ยวสาย','ถูกขุด/งานก่อสร้าง','สัตว์กัดแทะ','เสาไฟฟ้าหัก','โดนตัด','Activityการไฟฟ้า','เครือไม้รั้ง/ป่ารถทึบ','สายหย่อน','สาย patchcord ชำรุด'','อื่นๆ'],CABLES=['เดินบนเสา','ท่อใต้ดิน','ภายในอาคาร'],REASONS=['มีงานด่วนต่อ','หน้างานอันตราย','ขาดวัสดุ/อุปกรณ์','หน้างานยังไม่อนุญาต','ขอเข้าพื้นที่ไม่ได้','อื่นๆ'],LBL={'แดง':'งานคงค้าง','ส้ม':'รออนุมัติ','เขียว':'แก้ไขเรียบร้อย'},COL={'แดง':'#E01B1B','ส้ม':'#F28C0F','เขียว':'#16A34A'};
+const API=CFG.API,COMPANIES=CFG.COMPANIES,CAUSES=['ไฟไหม้','ถูกรถชน/รถเกี่ยวสาย','ถูกขุด/งานก่อสร้าง','สัตว์กัดแทะ','เสาไฟฟ้าหัก','โดนตัด','Activityการไฟฟ้า','เครือไม้รั้ง/ป่ารถทึบ','สายหย่อน','สาย patchcord ชำรุด','อื่นๆ'],CABLES=['เดินบนเสา','ท่อใต้ดิน','ภายในอาคาร'],REASONS=['มีงานด่วนต่อ','หน้างานอันตราย','ขาดวัสดุ/อุปกรณ์','หน้างานยังไม่อนุญาต','ขอเข้าพื้นที่ไม่ได้','อื่นๆ'],LBL={'แดง':'งานคงค้าง','ส้ม':'รออนุมัติ','เขียว':'แก้ไขเรียบร้อย'},COL={'แดง':'#E01B1B','ส้ม':'#F28C0F','เขียว':'#16A34A'};
 const $=s=>document.querySelector(s),S=localStorage,J=(k,d)=>{try{return JSON.parse(S[k])||d}catch(e){return d}};
 let recs=[],showAll=false,mode=null,pts=[],way=[],cur=null;
 const map=L.map('map').setView([14.9,103.5],11),lay=L.layerGroup().addTo(map),tmp=L.layerGroup().addTo(map);
